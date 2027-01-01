@@ -97,6 +97,8 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bed{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
 .bed input{width:74px}
+.pname{flex:1 1 180px}.pname input{width:100%;font-size:17px;font-weight:700}
+.stk small{font-weight:400;font-size:13px}
 .pdept{font-weight:700;font-size:14px;color:var(--acc)}
 .sp{margin-inline-start:auto}
 .x{border:0;background:none;color:var(--mute);min-height:40px;padding:0 6px;font-size:14px;font-weight:600}
@@ -20581,13 +20583,14 @@ function ptHTML(p, showDept) {
   return `<article class="pt${isSev(p) && !ended ? ' icu' : ''}${ended ? ' ended' : ''}">
   <div class="top">
     ${showDept ? `<span class="pdept">${esc(deptOf(p.dept).name)}</span>` : ''}
+    <label class="bed pname">שם<input data-p="${p.id.slice(2)}" data-pf="name" maxlength="40" value="${esc(p.name)}" placeholder="שם המטופל"></label>
     <label class="bed">מיטה<input data-p="${p.id.slice(2)}" data-pf="bed" maxlength="10" value="${esc(p.bed)}"></label>
     <span class="sp"></span>
     <button class="x" data-a="pend" data-p="${p.id.slice(2)}">${ended ? 'החזר לפעיל' : 'סיים מעקב'}</button>
     <button class="x d" data-a="pdel" data-p="${p.id.slice(2)}">מחק</button>
   </div>
   <div class="body">
-    <button class="stk${p.img ? ' has' : ''}" data-a="stk" data-p="${p.id.slice(2)}" aria-label="${p.img ? 'הצג מדבקה' : 'צלם מדבקה'}">${p.img ? `<img src="${p.img}" alt="מדבקת מטופל">` : `<span>${CAM}הקש לצילום המדבקה</span>`}</button>
+    <button class="stk${p.img ? ' has' : ''}" data-a="stk" data-p="${p.id.slice(2)}" aria-label="${p.img ? 'הצג מדבקה' : 'צלם מדבקה'}">${p.img ? `<img src="${p.img}" alt="מדבקת מטופל">` : `<span>${CAM}צילום מדבקה<small>לא חובה</small></span>`}</button>
     <div>
       <div class="flags">${CATS.map(c => `<button class="f${SEV.includes(c) ? ' w' : ''}" data-a="pcat" data-p="${p.id.slice(2)}" data-v="${c}" aria-pressed="${(p.cats || []).includes(c)}">${c}</button>`).join('')}</div>
       <div class="lbl">מה לעקוב / תוכנית</div>
@@ -20604,7 +20607,7 @@ function deptPatients(d) {
   const act = all.filter(p => p.status !== 'ended'), end = all.filter(p => p.status === 'ended');
   return `<h3>מטופלים מיוחדים</h3>
   ${act.map(p => ptHTML(p, false)).join('') || '<p class="none">אין מטופלים פעילים.</p>'}
-  <button class="addp" data-a="addp" data-d="${d.id}">＋ מטופל מיוחד (צילום מדבקה)</button>
+  <button class="addp" data-a="addp" data-d="${d.id}">＋ מטופל מיוחד</button>
   ${end.length ? `<details class="endl"><summary>הסתיים מעקב (${end.length})</summary>${end.map(p => ptHTML(p, false)).join('')}</details>` : ''}`;
 }
 function deptHTML(d, gen) {
@@ -20726,8 +20729,8 @@ main.addEventListener('click', ev => {
   }
   else if (a === 'fdone') { const f = ST.get(b.dataset.f); if (f) { f.done = !f.done; put(f); render(); } }
   else if (a === 'addp') {
-    const o = { id: 'p|' + newId(), type: 'p', dept: b.dataset.d, bed: '', cats: [], plan: '', img: '', status: 'active', created: Date.now(), updates: [] };
-    put(o); render(); shoot(o.id.slice(2));
+    const o = { id: 'p|' + newId(), type: 'p', dept: b.dataset.d, name: '', bed: '', cats: [], plan: '', img: '', status: 'active', created: Date.now(), updates: [] };
+    put(o); render(); const ni = main.querySelector(`[data-p="${o.id.slice(2)}"][data-pf="name"]`); if (ni) ni.focus();
   }
   else if (!p) return;
   else if (a === 'pcat') {
@@ -20741,7 +20744,7 @@ main.addEventListener('click', ev => {
     p.updates = [...(p.updates || []), { t: Date.now(), key: curKey(), by: shiftName(curKey()), text: text.slice(0, 2000) }]; put(p); render();
   }
   else if (a === 'pend') { p.status = p.status === 'ended' ? 'active' : 'ended'; put(p); render(); toast(p.status === 'ended' ? 'המעקב הסתיים' : 'הוחזר לפעיל'); }
-  else if (a === 'pdel') { ask('למחוק את המטופל, הצילום והעדכונים שלו מהמכשיר?', () => { del(p.id); render(); }); }
+  else if (a === 'pdel') { ask('למחוק את המטופל' + (p.name ? ' ' + p.name : '') + ', הצילום והעדכונים שלו מהמכשיר?', () => { del(p.id); render(); }); }
 });
 main.addEventListener('input', ev => {
   const t = ev.target;
@@ -20918,7 +20921,7 @@ async function makeDocx() {
   kids.push(P(expScope === 'all' ? 'מטופלים מיוחדים' : 'מטופלים מיוחדים פעילים', { h: HeadingLevel.HEADING_1, b: 1, size: 30, after: 120 }));
   if (!pts.length) kids.push(P('אין מטופלים.', { color: '5A6A77' }));
   pts.forEach(p => {
-    const info = [P(deptOf(p.dept).name + (p.bed ? ' · מיטה ' + p.bed : ''), { b: 1, size: 24 })];
+    const info = [P((p.name ? p.name + ' · ' : '') + deptOf(p.dept).name + (p.bed ? ' · מיטה ' + p.bed : ''), { b: 1, size: 24 })];
     if (p.status === 'ended') info.push(P('המעקב הסתיים', { color: '5A6A77' }));
     if (p.cats && p.cats.length) info.push(P('קטגוריות: ' + p.cats.join(', '), { b: 1, color: isSev(p) ? 'B3261E' : '13202B' }));
     if (p.plan && p.plan.trim()) info.push(P('מה לעקוב: ' + p.plan.trim()));
@@ -20940,12 +20943,12 @@ async function makeXlsx() {
   const { notes, pts } = collect();
   const r1 = [['תאריך', 'משמרת', 'מנהל תורן', 'מחלקה', 'מאושפזים / במיון', 'מיטות', 'ממתינים לאשפוז', 'התראות', 'הערות למשמרת הבאה']];
   notes.forEach(n => { const d = deptOf(n.dept); r1.push([fullDate(n.key), SH[parse(n.key).sh], shiftName(n.key), d.name, n.occ ?? '', d.cap || '', n.wait ?? '', (n.flags || []).join(', '), n.text || '']); });
-  const r2 = [['מחלקה', 'מיטה', 'קטגוריות', 'מה לעקוב / תוכנית', 'עדכונים לפי משמרת', 'סטטוס']];
-  pts.forEach(p => r2.push([deptOf(p.dept).name, p.bed || '', (p.cats || []).join(', '), p.plan || '',
+  const r2 = [['שם', 'מחלקה', 'מיטה', 'קטגוריות', 'מה לעקוב / תוכנית', 'עדכונים לפי משמרת', 'סטטוס']];
+  pts.forEach(p => r2.push([p.name || '', deptOf(p.dept).name, p.bed || '', (p.cats || []).join(', '), p.plan || '',
     (p.updates || []).slice().sort((a, b) => a.t - b.t).map(u => label(u.key) + ' ' + hm(u.t) + ': ' + u.text).join('\n'), p.status === 'ended' ? 'הסתיים' : 'פעיל']));
   const w1 = X.utils.aoa_to_sheet(r1), w2 = X.utils.aoa_to_sheet(r2);
   w1['!cols'] = [{ wch: 11 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 7 }, { wch: 12 }, { wch: 24 }, { wch: 70 }];
-  w2['!cols'] = [{ wch: 28 }, { wch: 7 }, { wch: 24 }, { wch: 40 }, { wch: 70 }, { wch: 9 }];
+  w2['!cols'] = [{ wch: 22 }, { wch: 28 }, { wch: 7 }, { wch: 24 }, { wch: 40 }, { wch: 70 }, { wch: 9 }];
   const r3 = [['למשמרת', 'מחלקה', 'מה הועבר', 'נכתב במשמרת', 'בוצע']];
   [...ST.values()].filter(o => o.type === 'f' && (expScope === 'all' || o.to === V)).sort((a, b) => startMs(a.to) - startMs(b.to) || a.at - b.at)
     .forEach(f => r3.push([label(f.to), deptOf(f.dept).name, f.text, label(f.from), f.done ? 'כן' : 'לא']));
