@@ -111,6 +111,7 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 .stk.has{border:1px solid var(--line);background:#fff}
 .stk img{width:100%;height:100%;object-fit:cover;display:block}
 .plan{min-height:64px}
+textarea.iso{min-height:60px}
 .lbl{font-size:13px;color:var(--mute);font-weight:600;margin:8px 0 4px}
 .upd{list-style:none;margin:8px 0;padding:0}
 .upd li{border-inline-start:3px solid var(--line);padding:2px 10px;margin-bottom:6px}
@@ -20553,8 +20554,10 @@ function flush() { Object.keys(T).forEach(id => { clearTimeout(T[id]); const o =
 
 const note = (k, d) => ST.get('n|' + k + '|' + d) || null;
 function noteFor(k, d) { return note(k, d) || { id: 'n|' + k + '|' + d, type: 'n', key: k, dept: d, occ: null, flags: [], text: '', at: 0 }; }
+const NOISO = ['a02', 'd05', 'l03'];
+const hasIso = d => d && d.id !== 'gen' && !NOISO.includes(d.id);
 const occLabel = d => d.kind === 'er' ? 'מטופלים במיון' : d.cap ? 'מאושפזים' : 'מטופלים כרגע';
-const hasContent = n => !!n && (n.occ != null || n.wait != null || (n.flags && n.flags.length) || (n.text && n.text.trim()));
+const hasContent = n => !!n && (n.occ != null || n.wait != null || (n.iso && n.iso.trim()) || (n.flags && n.flags.length) || (n.text && n.text.trim()));
 const shiftName = k => (ST.get('s|' + k) || {}).name || '';
 const patients = () => [...ST.values()].filter(o => o.type === 'p');
 const isSev = p => (p.cats || []).some(c => SEV.includes(c));
@@ -20611,6 +20614,7 @@ function readBox(n, d, title) {
     ${n.occ != null ? `<div>${occLabel(d)}: <b>${n.occ}</b>${d.cap ? ' מתוך ' + d.cap : ''}</div>` : ''}
     ${n.wait != null ? `<div>ממתינים לאשפוז: <b>${n.wait}</b></div>` : ''}
     ${n.flags && n.flags.length ? `<div class="ptags">${n.flags.map(f => `<i>${esc(f)}</i>`).join('')}</div>` : ''}
+    ${n.iso && n.iso.trim() ? `<p><b>בידודים:</b> ${esc(n.iso)}</p>` : ''}
     ${n.text && n.text.trim() ? `<p>${esc(n.text)}</p>` : ''}</div>`;
 }
 function ptHTML(p, showDept) {
@@ -20661,6 +20665,7 @@ function deptHTML(d, gen) {
       ${gen ? '' : `<label class="occl">${occLabel(d)}<input type="number" inputmode="numeric" min="0" max="999" data-n="occ" data-d="${d.id}" value="${occ ?? ''}">${d.cap ? ' מתוך ' + d.cap : ''}</label>`}
       ${d.kind === 'er' ? `<label class="occl">ממתינים לאשפוז<input type="number" inputmode="numeric" min="0" max="999" data-n="wait" data-d="${d.id}" value="${n && n.wait != null ? n.wait : ''}"></label>` : ''}
       <div class="flags">${(gen ? GF : d.kind === 'er' ? EF : DF).map(f => `<button class="f w" data-a="flag" data-d="${d.id}" data-v="${f}" aria-pressed="${fl.includes(f)}">${f}</button>`).join('')}</div>
+      ${hasIso(d) ? `<div class="lbl">בידודים</div><textarea class="iso" data-n="iso" data-d="${d.id}" placeholder="מי בבידוד ואיזה סוג בידוד…">${esc(n && n.iso)}</textarea><div class="lbl">הערות למשמרת הבאה</div>` : ''}
       <textarea data-n="text" data-d="${d.id}" placeholder="מה חשוב שהמשמרת הבאה תדע…">${esc(n && n.text)}</textarea>
       <h3>העבר למשמרת אחרת</h3>
       <div class="fwf"><select data-fs="${d.id}" aria-label="למשמרת">${(() => { const o = []; let k = V; for (let i = 0; i < 6; i++) { k = nextKey(k); o.push(`<option value="${k}">${i === 0 ? 'הבאה · ' : ''}${label(k)}</option>`); } return o.join(''); })()}</select>
@@ -20805,6 +20810,7 @@ main.addEventListener('input', ev => {
   if (t.dataset.sf) { const o = ST.get(t.dataset.sid); if (o) { o[t.dataset.sf] = t.value; later(o, 300); } return; }
   if (t.dataset.pf) { const p = ST.get('p|' + t.dataset.p); if (p) { p[t.dataset.pf] = t.value; later(p); } return; }
   if (t.dataset.s) { later({ id: 's|' + t.dataset.s, type: 's', key: t.dataset.s, name: t.value.slice(0, 40) }); return; }
+  if (t.dataset.n === 'iso' && writable(V)) { const n = noteFor(V, t.dataset.d); n.iso = t.value.slice(0, 2000); n.at = Date.now(); later({ ...n }, 600); return; }
   if (t.dataset.n === 'text' && writable(V)) { const n = noteFor(V, t.dataset.d); n.text = t.value.slice(0, 4000); n.at = Date.now(); later({ ...n }, 600); }
 });
 main.addEventListener('change', ev => {
@@ -20970,6 +20976,7 @@ async function makeDocx() {
       if (n.occ != null) kids.push(P(occLabel(d) + ': ' + n.occ + (d.cap ? ' מתוך ' + d.cap : '')));
       if (n.wait != null) kids.push(P('ממתינים לאשפוז: ' + n.wait, { b: 1 }));
       if (n.flags && n.flags.length) kids.push(P('התראות: ' + n.flags.join(', '), { b: 1, color: 'B3261E' }));
+      if (n.iso && n.iso.trim()) kids.push(P('בידודים: ' + n.iso.trim(), { b: 1 }));
       if (n.text && n.text.trim()) n.text.trim().split('\n').forEach(line => kids.push(P(line)));
       kids.push(P('', { after: 120 }));
     });
@@ -21002,13 +21009,13 @@ async function makeDocx() {
 async function makeXlsx() {
   const X = await loadLib(XLSX_URL, 'XLSX');
   const { notes, pts } = collect();
-  const r1 = [['תאריך', 'משמרת', 'מנהל תורן', 'מחלקה', 'מאושפזים / במיון', 'מיטות', 'ממתינים לאשפוז', 'התראות', 'הערות למשמרת הבאה']];
-  notes.forEach(n => { const d = deptOf(n.dept); r1.push([fullDate(n.key), SH[parse(n.key).sh], shiftName(n.key), d.name, n.occ ?? '', d.cap || '', n.wait ?? '', (n.flags || []).join(', '), n.text || '']); });
+  const r1 = [['תאריך', 'משמרת', 'מנהל תורן', 'מחלקה', 'מאושפזים / במיון', 'מיטות', 'ממתינים לאשפוז', 'התראות', 'בידודים', 'הערות למשמרת הבאה']];
+  notes.forEach(n => { const d = deptOf(n.dept); r1.push([fullDate(n.key), SH[parse(n.key).sh], shiftName(n.key), d.name, n.occ ?? '', d.cap || '', n.wait ?? '', (n.flags || []).join(', '), n.iso || '', n.text || '']); });
   const r2 = [['שם', 'מחלקה', 'מיטה', 'קטגוריות', 'מה לעקוב / תוכנית', 'עדכונים לפי משמרת', 'סטטוס']];
   pts.forEach(p => r2.push([p.name || '', deptOf(p.dept).name, p.bed || '', (p.cats || []).join(', '), p.plan || '',
     (p.updates || []).slice().sort((a, b) => a.t - b.t).map(u => label(u.key) + ' ' + hm(u.t) + ': ' + u.text).join('\n'), p.status === 'ended' ? 'הסתיים' : 'פעיל']));
   const w1 = X.utils.aoa_to_sheet(r1), w2 = X.utils.aoa_to_sheet(r2);
-  w1['!cols'] = [{ wch: 11 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 7 }, { wch: 12 }, { wch: 24 }, { wch: 70 }];
+  w1['!cols'] = [{ wch: 11 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 7 }, { wch: 12 }, { wch: 24 }, { wch: 40 }, { wch: 70 }];
   w2['!cols'] = [{ wch: 22 }, { wch: 28 }, { wch: 7 }, { wch: 24 }, { wch: 40 }, { wch: 70 }, { wch: 9 }];
   const r3 = [['למשמרת', 'מחלקה', 'מה הועבר', 'נכתב במשמרת', 'בוצע']];
   [...ST.values()].filter(o => o.type === 'f' && (expScope === 'all' || o.to === V)).sort((a, b) => startMs(a.to) - startMs(b.to) || a.at - b.at)
