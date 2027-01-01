@@ -143,6 +143,12 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 .clist{list-style:none;margin:8px 0 0;padding:0}
 .clist li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}
 details.endl{margin-top:6px}
+.acts{display:inline-flex;gap:2px;margin-inline-start:8px}
+.acts .x{min-height:32px;font-size:13px;padding:0 6px}
+.fw li small{display:inline}
+.ebox{flex:1;width:100%}.ebox textarea{min-height:70px;background:var(--sheet)}
+.eb{display:flex;gap:8px;margin-top:6px}.eb button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);padding:0 16px;font-weight:700}
+.eb .pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 details.endl summary{cursor:pointer;color:var(--mute);font-weight:600;min-height:40px;display:flex;align-items:center}
 footer{max-width:860px;margin:0 auto;padding:22px max(4vw,14px) 40px;color:var(--mute);font-size:14px}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(5,10,15,.72);display:none;place-items:center;padding:14px}
@@ -20480,6 +20486,8 @@ const $ = s => document.querySelector(s);
 const ST = new Map();            // id -> record (notes n|, shift names s|, patients p|, cfg)
 const OPEN = new Set(), T = {};
 const F = { b: 'all', act: false, q: '' };
+let EDIT = null;
+const editBox = txt => `<div class="ebox"><textarea data-e="1">${esc(txt)}</textarea><div class="eb"><button class="pri" data-a="esave">שמור</button><button data-a="ecancel">ביטול</button></div></div>`;
 let idb = null, view = 'd', V, follow = true, pendingId = null, crop = null, viewId = null, askFn = null, drag = null, hiddenAt = 0;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20598,7 +20606,7 @@ function ptHTML(p, showDept) {
     </div>
   </div>
   <div class="lbl">עדכונים לפי משמרת</div>
-  ${ups.length ? `<ul class="upd">${ups.map(u => `<li><div class="um">${esc(label(u.key))} · ${hm(u.t)}${u.by ? ' · ' + esc(u.by) : ''}</div><p>${esc(u.text)}</p></li>`).join('')}</ul>` : '<p class="none">אין עדכונים עדיין.</p>'}
+  ${ups.length ? `<ul class="upd">${ups.map(u => EDIT && EDIT.k === 'u' && EDIT.id === p.id && EDIT.t === u.t ? `<li>${editBox(u.text)}</li>` : `<li><div class="um">${esc(label(u.key))} · ${hm(u.t)}${u.by ? ' · ' + esc(u.by) : ''}${u.edited ? ' · נערך' : ''}<span class="acts"><button class="x" data-a="uedit" data-p="${p.id.slice(2)}" data-t="${u.t}">ערוך</button><button class="x d" data-a="udel" data-p="${p.id.slice(2)}" data-t="${u.t}">מחק</button></span></div><p>${esc(u.text)}</p></li>`).join('')}</ul>` : '<p class="none">אין עדכונים עדיין.</p>'}
   <div class="addu"><textarea rows="2" data-u="${p.id.slice(2)}" placeholder="עדכון למשמרת ${esc(label(curKey()))}…"></textarea><button data-a="addu" data-p="${p.id.slice(2)}">הוסף</button></div>
 </article>`;
 }
@@ -20618,7 +20626,7 @@ function deptHTML(d, gen) {
   const fws = forwards(V, d.id), openF = fws.filter(f => !f.done).length;
   let body = '';
   if (open) {
-    if (fws.length) body += `<div class="fw"><h4>הועבר למשמרת ${label(V)}</h4><ul>${fws.map(f => `<li class="${f.done ? 'done' : ''}"><p>${esc(f.text)}<small>נכתב ב${esc(label(f.from))} · ${hm(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</small></p><button class="chk" data-a="fdone" data-f="${f.id}">${f.done ? 'בוצע ✓' : 'סמן בוצע'}</button></li>`).join('')}</ul></div>`;
+    if (fws.length) body += `<div class="fw"><h4>הועבר למשמרת ${label(V)}</h4><ul>${fws.map(f => EDIT && EDIT.k === 'f' && EDIT.id === f.id ? `<li>${editBox(f.text)}</li>` : `<li class="${f.done ? 'done' : ''}"><p>${esc(f.text)}<small>נכתב ב${esc(label(f.from))} · ${hm(f.at)}${f.by ? ' · ' + esc(f.by) : ''}${f.edited ? ' · נערך' : ''}</small><span class="acts"><button class="x" data-a="fedit" data-f="${f.id}">ערוך</button><button class="x d" data-a="fdel" data-f="${f.id}">מחק</button></span></p><button class="chk" data-a="fdone" data-f="${f.id}">${f.done ? 'בוצע ✓' : 'סמן בוצע'}</button></li>`).join('')}</ul></div>`;
     if (w) {
       body = `${readBox(pn, d, 'מהמשמרת הקודמת · ' + label(pk) + (shiftName(pk) ? ' · ' + esc(shiftName(pk)) : ''))}
       <h3>הרישום שלי · ${label(V)}</h3>
@@ -20697,6 +20705,7 @@ function renderPatients(actP) {
 function show(id) { $(id).classList.add('on'); }
 function hide(id) { $(id).classList.remove('on'); }
 function ask(msg, fn) { $('#askMsg').textContent = msg; askFn = fn; show('#askOv'); }
+function focusEdit() { const ta = main.querySelector('[data-e]'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} } }
 let wcStream = null;
 function pickFile() { const c = $('#cam'); c.value = ''; c.click(); }
 function stopWc() { if (wcStream) { wcStream.getTracks().forEach(x => x.stop()); wcStream = null; } hide('#wcOv'); }
@@ -20727,6 +20736,17 @@ main.addEventListener('click', ev => {
     put({ id: 'f|' + newId(), type: 'f', to: sel.value, dept: d, text: text.slice(0, 2000), from: curKey(), by: shiftName(curKey()), at: Date.now(), done: false });
     render(); toast('הועבר למשמרת ' + label(sel.value));
   }
+  else if (a === 'fedit') { EDIT = { k: 'f', id: b.dataset.f }; render(); focusEdit(); }
+  else if (a === 'fdel') { const f = ST.get(b.dataset.f); if (f) ask('למחוק את המשימה שהועברה?', () => { del(f.id); render(); }); }
+  else if (a === 'esave') {
+    const ta = main.querySelector('[data-e]'), v = ((ta && ta.value) || '').trim();
+    if (EDIT && v) {
+      if (EDIT.k === 'f') { const f = ST.get(EDIT.id); if (f) { f.text = v.slice(0, 2000); f.edited = Date.now(); put(f); } }
+      else { const pp = ST.get(EDIT.id); if (pp) { pp.updates = (pp.updates || []).map(u => u.t === EDIT.t ? { ...u, text: v.slice(0, 2000), edited: Date.now() } : u); put(pp); } }
+    }
+    EDIT = null; render();
+  }
+  else if (a === 'ecancel') { EDIT = null; render(); }
   else if (a === 'fdone') { const f = ST.get(b.dataset.f); if (f) { f.done = !f.done; put(f); render(); } }
   else if (a === 'addp') {
     const o = { id: 'p|' + newId(), type: 'p', dept: b.dataset.d, name: '', bed: '', cats: [], plan: '', img: '', status: 'active', created: Date.now(), updates: [] };
@@ -20743,6 +20763,8 @@ main.addEventListener('click', ev => {
     const ta = main.querySelector(`[data-u="${p.id.slice(2)}"]`), text = ((ta && ta.value) || '').trim(); if (!text) return;
     p.updates = [...(p.updates || []), { t: Date.now(), key: curKey(), by: shiftName(curKey()), text: text.slice(0, 2000) }]; put(p); render();
   }
+  else if (a === 'uedit') { EDIT = { k: 'u', id: p.id, t: Number(b.dataset.t) }; render(); focusEdit(); }
+  else if (a === 'udel') { const tt = Number(b.dataset.t); ask('למחוק את העדכון?', () => { p.updates = (p.updates || []).filter(u => u.t !== tt); put(p); render(); }); }
   else if (a === 'pend') { p.status = p.status === 'ended' ? 'active' : 'ended'; put(p); render(); toast(p.status === 'ended' ? 'המעקב הסתיים' : 'הוחזר לפעיל'); }
   else if (a === 'pdel') { ask('למחוק את המטופל' + (p.name ? ' ' + p.name : '') + ', הצילום והעדכונים שלו מהמכשיר?', () => { del(p.id); render(); }); }
 });
