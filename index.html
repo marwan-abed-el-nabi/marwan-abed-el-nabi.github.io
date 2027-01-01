@@ -143,6 +143,15 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 .clist{list-style:none;margin:8px 0 0;padding:0}
 .clist li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}
 details.endl{margin-top:6px}
+.sat{background:var(--sheet);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.srow{display:grid;grid-template-columns:minmax(0,1.3fr) 64px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.6fr) 52px;gap:6px;align-items:start;padding:8px 10px;border-top:1px solid var(--line)}
+.srow.shead{border-top:0;background:var(--chip);font-size:13px;font-weight:700;color:var(--mute)}
+.srow label{display:block}.srow i{display:none}
+.srow input,.srow select,.srow textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:15px}
+.srow textarea{padding:8px;min-height:42px;resize:vertical}
+.fc.satc{border-style:dashed}
+.fc.satc[aria-pressed=true]{border-style:solid}
+@media(max-width:760px){.srow.shead{display:none}.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:12px}.srow i{display:block;font-style:normal;font-size:12.5px;color:var(--mute);font-weight:600;margin-bottom:2px}.srow .snote{grid-column:1/-1}.srow>.x{grid-column:1/-1;justify-self:start}}
 .acts{display:inline-flex;gap:2px;margin-inline-start:8px}
 .acts .x{min-height:32px;font-size:13px;padding:0 6px}
 .fw li small{display:inline}
@@ -20554,6 +20563,25 @@ const customDepts = () => [...ST.values()].filter(o => o.type === 'dep').sort((a
 const allDepts = () => [...DEPTS, ...customDepts()];
 function buildings() { const out = BASEB.slice(); customDepts().forEach(d => { if (!out.some(b => b.k === d.b)) out.push({ k: d.b, label: d.b.slice(2), short: d.b.slice(2) }); }); return out; }
 function deptOf(id) { return [GEN, ...allDepts()].find(d => d.id === id) || { id, name: 'מחלקה שהוסרה', cap: 0, fl: '', b: '' }; }
+const sats = () => [...ST.values()].filter(o => o.type === 'sat').sort((a, b) => [GEN, ...allDepts()].findIndex(d => d.id === a.host) - [GEN, ...allDepts()].findIndex(d => d.id === b.host) || a.created - b.created);
+const deptOpts = sel => '<option value="">בחר…</option>' + allDepts().map(d => `<option value="${esc(d.id)}"${d.id === sel ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+function satHTML() {
+  const list = sats();
+  return `<div class="sum"><span><b>${list.length}</b>לווינים</span></div>
+  <div class="sat"><div class="srow shead"><span>שם מטופל</span><span>מין</span><span>אבחנה</span><span>מחלקת אם</span><span>מחלקה מארחת</span><span>הערות</span><span></span></div>
+  ${list.map(o => `<div class="srow">
+    <label><i>שם מטופל</i><input data-sid="${esc(o.id)}" data-sf="name" maxlength="40" value="${esc(o.name)}" placeholder="שם"></label>
+    <label><i>מין</i><select data-sid="${esc(o.id)}" data-sf="sex"><option value=""></option><option${o.sex === 'ז' ? ' selected' : ''}>ז</option><option${o.sex === 'נ' ? ' selected' : ''}>נ</option></select></label>
+    <label><i>אבחנה</i><input data-sid="${esc(o.id)}" data-sf="dx" maxlength="80" value="${esc(o.dx)}" placeholder="אבחנה"></label>
+    <label><i>מחלקת אם</i><select data-sid="${esc(o.id)}" data-sf="home">${deptOpts(o.home)}</select></label>
+    <label><i>מחלקה מארחת</i><select data-sid="${esc(o.id)}" data-sf="host">${deptOpts(o.host)}</select></label>
+    <label class="snote"><i>הערות</i><textarea data-sid="${esc(o.id)}" data-sf="notes" rows="1" placeholder="הערות">${esc(o.notes)}</textarea></label>
+    <button class="x d" data-a="sdel" data-s="${esc(o.id)}" aria-label="מחק לוויין">מחק</button>
+  </div>`).join('')}
+  </div>
+  ${list.length ? '' : '<div class="empty">אין לווינים רשומים.</div>'}
+  <button class="addp" data-a="sadd">＋ לוויין</button>`;
+}
 const forwards = (k, d) => [...ST.values()].filter(o => o.type === 'f' && o.to === k && (d == null || o.dept === d)).sort((a, b) => a.at - b.at);
 function nextKey(k) {
   const { date, sh } = parse(k);
@@ -20644,7 +20672,7 @@ function deptHTML(d, gen) {
   return `<section class="dept${open ? ' open' : ''}${gen ? ' gen' : ''}">
   <button class="dh" data-a="tog" data-d="${d.id}" aria-expanded="${open}">
     <span class="dn"><b>${esc(d.name)}</b><small>${gen ? 'אירועים, מיון וכוח אדם' : [d.fl !== '' && d.fl != null ? 'קומה ' + esc(d.fl) : '', d.cap ? d.cap + ' מיטות' : '', d.note ? esc(d.note) : ''].filter(Boolean).join(' · ')}</small></span>
-    <span class="dm">${occ != null ? (d.cap ? `<span class="occ${occ >= d.cap ? ' full' : ''}">${occ}/${d.cap}</span>` : `<span class="occ">${occ} ${d.kind === 'er' ? 'במיון' : 'מטופלים'}</span>`) : ''}${n && n.wait != null && n.wait > 0 ? `<span class="tag r">${n.wait} ממתינים</span>` : ''}${sev ? `<span class="tag r">${sev} טנ״מ/מונשם</span>` : ''}${act.length - sev ? `<span class="tag ok">${act.length - sev} מיוחדים</span>` : ''}${w && hasContent(pn) ? '<span class="tag p">יש מסירה</span>' : ''}${hasContent(n) ? '<span class="tag ok">נרשם</span>' : ''}${openF ? `<span class="tag f">${openF} הועבר אליך</span>` : ''}</span>
+    <span class="dm">${occ != null ? (d.cap ? `<span class="occ${occ >= d.cap ? ' full' : ''}">${occ}/${d.cap}</span>` : `<span class="occ">${occ} ${d.kind === 'er' ? 'במיון' : 'מטופלים'}</span>`) : ''}${n && n.wait != null && n.wait > 0 ? `<span class="tag r">${n.wait} ממתינים</span>` : ''}${sev ? `<span class="tag r">${sev} טנ״מ/מונשם</span>` : ''}${act.length - sev ? `<span class="tag ok">${act.length - sev} מיוחדים</span>` : ''}${w && hasContent(pn) ? '<span class="tag p">יש מסירה</span>' : ''}${hasContent(n) ? '<span class="tag ok">נרשם</span>' : ''}${openF ? `<span class="tag f">${openF} הועבר אליך</span>` : ''}${(() => { const n = gen ? 0 : sats().filter(o => o.host === d.id).length; return n ? `<span class="tag ok">${n} לווינים</span>` : ''; })()}</span>
     ${fl.length ? `<span class="dtags">${fl.map(f => `<i>${esc(f)}</i>`).join('')}</span>` : ''}
   </button>
   ${open ? `<div class="db">${body}</div>` : ''}
@@ -20666,8 +20694,10 @@ function render() {
   if (view === 'p') return renderPatients(actP);
   renderTL();
   const BL = buildings();
-  if (F.b !== 'all' && !BL.some(b => b.k === F.b)) F.b = 'all';
-  $('#bchips').innerHTML = [{ k: 'all', short: 'הכל' }, ...BL].map(b => `<button class="fc" data-b="${esc(b.k)}" aria-pressed="${b.k === F.b}">${esc(b.short)}</button>`).join('');
+  if (F.b !== 'all' && F.b !== 'sat' && !BL.some(b => b.k === F.b)) F.b = 'all';
+  const nS = sats().length;
+  $('#bchips').innerHTML = [{ k: 'all', short: 'הכל' }, ...BL, { k: 'sat', short: 'לווינים' + (nS ? ' (' + nS + ')' : '') }].map(b => `<button class="fc${b.k === 'sat' ? ' satc' : ''}" data-b="${esc(b.k)}" aria-pressed="${b.k === F.b}">${esc(b.short)}</button>`).join('');
+  if (F.b === 'sat') { $('#act').setAttribute('aria-pressed', F.act); $('#main').innerHTML = satHTML(); return; }
   $('#act').setAttribute('aria-pressed', F.act);
   const w = writable(V), pk = prevKey(V), q = F.q.trim();
   let html = w
@@ -20736,6 +20766,8 @@ main.addEventListener('click', ev => {
     put({ id: 'f|' + newId(), type: 'f', to: sel.value, dept: d, text: text.slice(0, 2000), from: curKey(), by: shiftName(curKey()), at: Date.now(), done: false });
     render(); toast('הועבר למשמרת ' + label(sel.value));
   }
+  else if (a === 'sadd') { const o = { id: 'st|' + newId(), type: 'sat', name: '', sex: '', dx: '', home: '', host: '', notes: '', created: Date.now() }; put(o); render(); const ni = main.querySelector(`[data-sid="${o.id}"][data-sf="name"]`); if (ni) ni.focus(); }
+  else if (a === 'sdel') { const o = ST.get(b.dataset.s); if (o) ask('למחוק את ' + (o.name || 'הלוויין') + ' מהרשימה?', () => { del(o.id); render(); }); }
   else if (a === 'fedit') { EDIT = { k: 'f', id: b.dataset.f }; render(); focusEdit(); }
   else if (a === 'fdel') { const f = ST.get(b.dataset.f); if (f) ask('למחוק את המשימה שהועברה?', () => { del(f.id); render(); }); }
   else if (a === 'esave') {
@@ -20770,12 +20802,14 @@ main.addEventListener('click', ev => {
 });
 main.addEventListener('input', ev => {
   const t = ev.target;
+  if (t.dataset.sf) { const o = ST.get(t.dataset.sid); if (o) { o[t.dataset.sf] = t.value; later(o, 300); } return; }
   if (t.dataset.pf) { const p = ST.get('p|' + t.dataset.p); if (p) { p[t.dataset.pf] = t.value; later(p); } return; }
   if (t.dataset.s) { later({ id: 's|' + t.dataset.s, type: 's', key: t.dataset.s, name: t.value.slice(0, 40) }); return; }
   if (t.dataset.n === 'text' && writable(V)) { const n = noteFor(V, t.dataset.d); n.text = t.value.slice(0, 4000); n.at = Date.now(); later({ ...n }, 600); }
 });
 main.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.dataset.sf) { const o = ST.get(t.dataset.sid); if (o) { o[t.dataset.sf] = t.value; put(o); } return; }
   if ((t.dataset.n === 'occ' || t.dataset.n === 'wait') && writable(V)) {
     const v = t.value.trim(), num = v === '' ? null : Math.max(0, Math.min(999, Math.round(Number(v))));
     const n = noteFor(V, t.dataset.d); n[t.dataset.n] = Number.isFinite(num) ? num : null; n.at = Date.now(); put({ ...n }); render();
@@ -20940,6 +20974,11 @@ async function makeDocx() {
       kids.push(P('', { after: 120 }));
     });
   });
+  const sl = sats();
+  if (sl.length) {
+    kids.push(P('לווינים', { h: HeadingLevel.HEADING_1, b: 1, size: 30, after: 120 }));
+    sl.forEach(o => { kids.push(P((o.name || 'ללא שם') + (o.sex ? ' (' + o.sex + ')' : '') + (o.dx ? ' · ' + o.dx : ''), { b: 1 })); kids.push(P('מחלקת אם: ' + (o.home ? deptOf(o.home).name : '—') + ' · מחלקה מארחת: ' + (o.host ? deptOf(o.host).name : '—'))); if (o.notes && o.notes.trim()) kids.push(P(o.notes.trim())); kids.push(P('', { after: 80 })); });
+  }
   kids.push(P(expScope === 'all' ? 'מטופלים מיוחדים' : 'מטופלים מיוחדים פעילים', { h: HeadingLevel.HEADING_1, b: 1, size: 30, after: 120 }));
   if (!pts.length) kids.push(P('אין מטופלים.', { color: '5A6A77' }));
   pts.forEach(p => {
@@ -20975,8 +21014,11 @@ async function makeXlsx() {
   [...ST.values()].filter(o => o.type === 'f' && (expScope === 'all' || o.to === V)).sort((a, b) => startMs(a.to) - startMs(b.to) || a.at - b.at)
     .forEach(f => r3.push([label(f.to), deptOf(f.dept).name, f.text, label(f.from), f.done ? 'כן' : 'לא']));
   const w3 = X.utils.aoa_to_sheet(r3); w3['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 70 }, { wch: 12 }, { wch: 7 }];
+  const r4 = [['שם מטופל', 'מין', 'אבחנה', 'מחלקת אם', 'מחלקה מארחת', 'הערות']];
+  sats().forEach(o => r4.push([o.name || '', o.sex || '', o.dx || '', o.home ? deptOf(o.home).name : '', o.host ? deptOf(o.host).name : '', o.notes || '']));
+  const w4 = X.utils.aoa_to_sheet(r4); w4['!cols'] = [{ wch: 22 }, { wch: 5 }, { wch: 30 }, { wch: 26 }, { wch: 26 }, { wch: 50 }];
   const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, w1, 'רישום מחלקות'); X.utils.book_append_sheet(wb, w2, 'מטופלים מיוחדים'); X.utils.book_append_sheet(wb, w3, 'העברות');
+  X.utils.book_append_sheet(wb, w1, 'רישום מחלקות'); X.utils.book_append_sheet(wb, w2, 'מטופלים מיוחדים'); X.utils.book_append_sheet(wb, w3, 'העברות'); X.utils.book_append_sheet(wb, w4, 'לווינים');
   wb.Workbook = { Views: [{ RTL: true }] };
   return new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })]);
 }
