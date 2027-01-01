@@ -248,6 +248,7 @@ footer{max-width:860px;margin:0 auto;padding:22px max(4vw,14px) 40px;color:var(-
     <datalist id="bldList"></datalist>
     <div class="btns"><button class="pri" id="ndAdd">הוסף מחלקה</button></div>
     <ul class="clist" id="clist"></ul>
+    <p class="hint">גרסת האפליקציה: v10</p>
     <h3>נתונים</h3>
     <p id="dataState"></p>
     <div class="btns">
@@ -21066,7 +21067,7 @@ $('#expClose').addEventListener('click', () => hide('#expOv'));
   if (cfg().pin) lock();
   render();
   setInterval(tick, 60000);
-  try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js'); } catch (e) {}
+  try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(r => { try { r.update(); } catch (e) {} }); } catch (e) {}
 })();
 }
 </script>
