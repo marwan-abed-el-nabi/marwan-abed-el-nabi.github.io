@@ -270,6 +270,7 @@ footer{max-width:860px;margin:0 auto;padding:22px max(4vw,14px) 40px;color:var(-
       <button class="pri" id="expXls">Excel · טבלה בלי צילומים</button>
     </div>
     <p class="hint" id="expMsg"></p>
+    <div class="btns"><button class="pri" id="expShare" hidden>שתף או שמור את הקובץ</button></div>
     <div class="btns"><button id="expClose">סגור</button></div>
   </div>
 </div>
@@ -21036,9 +21037,17 @@ async function doExport(kind) {
   try { blob = kind === 'docx' ? await makeDocx() : await makeXlsx(); }
   catch (e) { msg.textContent = 'לא הצלחתי ליצור את הקובץ. נסה שוב.'; return; }
   const name = 'קבלת משמרת ' + (expScope === 'all' ? 'כל הרישומים' : label(V)) + '.' + kind;
+  const mime = kind === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const touch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+  let file = null; try { file = new File([blob], name, { type: mime }); } catch (e) {}
+  if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    window.__expFile = file; $('#expShare').hidden = false; msg.textContent = 'הקובץ מוכן. הקש על ״שתף או שמור״ ובחר: שמירה לקבצים, מייל או אפליקציה אחרת.';
+    return;
+  }
   try { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); msg.textContent = 'הקובץ נוצר. שמור אותו במקום מאובטח.'; }
   catch (e) { msg.textContent = 'השמירה לא הצליחה, נסה שוב.'; }
 }
+$('#expShare').addEventListener('click', () => { const f = window.__expFile; if (!f) return; navigator.share({ files: [f], title: f.name }).then(() => { $('#expMsg').textContent = 'הקובץ שותף.'; }).catch(e => { if (!e || e.name !== 'AbortError') $('#expMsg').textContent = 'השיתוף לא הצליח, נסה שוב.'; }); });
 $('#wcSnap').addEventListener('click', () => {
   const v = $('#wcV'); if (!v.videoWidth) return;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
@@ -21046,7 +21055,7 @@ $('#wcSnap').addEventListener('click', () => {
 });
 $('#wcFile').addEventListener('click', () => { stopWc(); pickFile(); });
 $('#wcCancel').addEventListener('click', stopWc);
-$('#expBtn').addEventListener('click', () => { $('#expOne').textContent = 'המשמרת ' + label(V); $('#expMsg').textContent = ''; show('#expOv'); });
+$('#expBtn').addEventListener('click', () => { $('#expShare').hidden = true; window.__expFile = null; $('#expOne').textContent = 'המשמרת ' + label(V); $('#expMsg').textContent = ''; show('#expOv'); });
 $('#expScope').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; expScope = b.dataset.s; document.querySelectorAll('#expScope button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 $('#expDoc').addEventListener('click', () => doExport('docx'));
 $('#expXls').addEventListener('click', () => doExport('xlsx'));
