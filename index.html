@@ -20995,13 +20995,9 @@ async function makeDocx() {
     if (p.cats && p.cats.length) info.push(P('קטגוריות: ' + p.cats.join(', '), { b: 1, color: isSev(p) ? 'B3261E' : '13202B' }));
     if (p.plan && p.plan.trim()) info.push(P('מה לעקוב: ' + p.plan.trim()));
     (p.updates || []).slice().sort((a, b) => a.t - b.t).forEach(u => info.push(P(label(u.key) + ' ' + hm(u.t) + (u.by ? ' (' + u.by + ')' : '') + ': ' + u.text, { size: 20 })));
-    let imgCell;
-    try { imgCell = p.img ? new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64(p.img), transformation: { width: 240, height: 120 } })] }) : P('אין צילום', { color: '5A6A77' }); }
-    catch (e) { imgCell = P('אין צילום', { color: '5A6A77' }); }
-    kids.push(new Table({ visuallyRightToLeft: true, width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ cantSplit: true, children: [
-      new TableCell({ width: { size: 42, type: WidthType.PERCENTAGE }, children: [imgCell] }),
-      new TableCell({ width: { size: 58, type: WidthType.PERCENTAGE }, children: info })] })] }));
-    kids.push(P('', { after: 120 }));
+    if (p.img) { try { kids.push(new Paragraph({ bidirectional: true, alignment: AlignmentType.RIGHT, spacing: { after: 60 }, children: [new ImageRun({ data: b64(p.img), transformation: { width: 300, height: 150 } })] })); } catch (e) {} }
+    info.forEach(x => kids.push(x));
+    kids.push(P('────────────', { color: 'C9D2DA', after: 120 }));
   });
   const doc = new Document({ styles: { default: { document: { run: { font: 'Arial', rightToLeft: true } } } },
     sections: [{ properties: { page: { margin: { top: 900, bottom: 900, left: 900, right: 900 } } }, children: kids }] });
